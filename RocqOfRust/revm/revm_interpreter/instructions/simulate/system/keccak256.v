@@ -118,8 +118,5 @@ Proof.
         apply Impl_From_FixedBytes_32_for_U256.from_eq.
       }
     - s.
-      unfold RefStub.apply, RefStub.apply_core, Ref.immediate, Ref.cast_to.
-      cbn.
-      reflexivity.
   }
 Qed.

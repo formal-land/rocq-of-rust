@@ -22,6 +22,10 @@ Require Import ruint.simulate.cmp.
 Require Import ruint.simulate.from.
 Require Import ruint.simulate.lib.
 
+Import Stack.Symbolic.
+Local Arguments Stack.alloc {_} _ _ : simpl nomatch.
+Local Arguments Stack.dealloc _ : simpl nomatch.
+
 Definition return_inner
     {WIRE : Set} `{Link WIRE}
     {WIRE_types : InterpreterTypes.Types.t} `{InterpreterTypes.Types.AreLinks WIRE_types}
@@ -90,7 +94,6 @@ Lemma return_inner_eq
   }}.
 Proof.
   intros.
-  apply Run.remove_extra_stack1.
   with_strategy transparent [run_return_inner] unfold return_inner, run_return_inner; cbn.
   popn_macro_eq InterpreterTypesEq.
   match goal with
@@ -113,10 +116,8 @@ Proof.
     - s. {
       apply Impl_From_Vec_u8_for_Bytes.from_eq.
     }
-    - cbn.
-      constructor.
-      constructor.
-    - reflexivity.
+    - repeat s; first [apply new_return_eq | apply InterpreterTypesEq | r; reflexivity].
+    - r. reflexivity.
   }
   { s. {
       apply new_return_eq.

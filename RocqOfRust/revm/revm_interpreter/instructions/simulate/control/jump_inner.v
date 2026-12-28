@@ -19,6 +19,10 @@ Require Import ruint.simulate.cmp.
 Require Import ruint.simulate.from.
 Require Import ruint.simulate.lib.
 
+Import Stack.Symbolic.
+Local Arguments Stack.alloc {_} _ _ : simpl nomatch.
+Local Arguments Stack.dealloc _ : simpl nomatch.
+
 Definition jump_inner
     {WIRE : Set} `{Link WIRE}
     {WIRE_types : InterpreterTypes.Types.t} `{InterpreterTypes.Types.AreLinks WIRE_types}
@@ -65,7 +69,6 @@ Lemma jump_inner_eq
   }}.
 Proof.
   intros.
-  apply Run.remove_extra_stack1.
   with_strategy transparent [run_jump_inner] unfold jump_inner, run_jump_inner; cbn.
   as_usize_or_fail_macro_eq InterpreterTypesEq.
   s. {

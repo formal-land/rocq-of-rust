@@ -184,8 +184,7 @@ Ltac gas_macro_eq gas_eq :=
       eapply halt_oog_eq;
       try eassumption
     |];
-    cbn;
-    apply Run.Pure
+    p
   ].
 
 Ltac gas_or_fail_macro_eq :=
@@ -459,7 +458,7 @@ Definition resize_memory_macro {WIRE K : Set} `{Link WIRE}
 Ltac resize_memory_macro_eq InterpreterTypesEq :=
   unfold resize_memory_macro;
   cbn;
-  repeat (apply Run.LetUnfold || cbn || get_can_access);
+  repeat (apply Run.LetUnfold || cbn || simplify_stack || get_can_access);
   eapply Run.Call; [
     eapply shared_memory.resize_memory_eq;
     try eassumption
