@@ -45,37 +45,57 @@ impl Callbacks for ToRocq {
         let crate_name = current_crate_name_string.clone();
         let translation = translate_top_level(&tcx, TopLevelOptions { axiomatize });
 
-        let mut file = File::create(format!("{crate_name}.v")).unwrap();
-        let index_content = get_index_rocq_file_content(translation.keys().cloned().collect());
+        let index_path = format!("{crate_name}.v");
+        let mut written = Vec::new();
+        let write_output = |path: &str, contents: &str| {
+            if let Err(error) = std::fs::write(path, contents) {
+                compiler
+                    .sess
+                    .dcx()
+                    .fatal(format!("failed to write `{path}`: {error}"));
+            }
+        };
 
-        file.write_all(index_content.as_bytes()).unwrap();
-
-        for (file_name, (rocq_translation, json_translation)) in translation {
+        for (file_name, module) in translation {
             let rocq_file_name = file_name.replace(".rs", ".v");
             println!("Writing to {rocq_file_name:}");
 
-            let file = File::create(rocq_file_name.clone());
-
-            // For some of the files we cannot create the output as the path is not accessible,
-            // especially for files corresponding to part of the standard library that appear
-            // sometimes in the translation.
-            if file.is_err() {
-                println!("Failed to create {rocq_file_name:}");
-                continue;
+            let mut file = match File::create(&rocq_file_name) {
+                Ok(file) => file,
+                // Imported macros can refer to inaccessible standard library paths.
+                Err(error) if !module.has_local_source => {
+                    println!("Skipping `{rocq_file_name}`: {error}");
+                    continue;
+                }
+                Err(error) => compiler
+                    .sess
+                    .dcx()
+                    .fatal(format!("failed to create `{rocq_file_name}`: {error}")),
+            };
+            if let Err(error) = file.write_all(module.rocq.as_bytes()) {
+                compiler
+                    .sess
+                    .dcx()
+                    .fatal(format!("failed to write `{rocq_file_name}`: {error}"));
             }
-
-            file.unwrap()
-                .write_all(rocq_translation.as_bytes())
-                .unwrap();
 
             if with_json {
                 let json_file_name = file_name.replace(".rs", ".json");
-                let mut file = File::create(json_file_name).unwrap();
-                file.write_all(json_translation.as_bytes()).unwrap();
+                write_output(&json_file_name, &module.json);
             }
+            written.push(file_name);
         }
 
         compiler.sess.dcx().abort_if_errors();
+        // A standalone source can already have the crate's name. Never overwrite it.
+        let index_is_module = std::fs::canonicalize(&index_path).is_ok_and(|index| {
+            written.iter().any(|name| {
+                std::fs::canonicalize(name.replace(".rs", ".v")).is_ok_and(|path| path == index)
+            })
+        });
+        if !index_is_module {
+            write_output(&index_path, &get_index_rocq_file_content(written));
+        }
 
         if self.opts.in_cargo {
             Compilation::Continue

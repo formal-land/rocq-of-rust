@@ -109,7 +109,7 @@ fn create_translation_to_rocq(opts: &CliOptions) -> String {
 
     struct TranslateSingleFile {
         axiomatize: bool,
-        translation: Option<std::collections::HashMap<String, (String, String)>>,
+        translation: Option<std::collections::HashMap<String, Translation>>,
     }
 
     impl rustc_driver::Callbacks for TranslateSingleFile {
@@ -149,7 +149,7 @@ fn create_translation_to_rocq(opts: &CliOptions) -> String {
     );
 
     match translation.iter().next() {
-        Some((_, (rocq_translation, _json_translation))) => rocq_translation.clone(),
+        Some((_, translation)) => translation.rocq.clone(),
         None => {
             eprintln!("No result from the compiler");
 
