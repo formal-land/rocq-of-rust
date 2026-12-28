@@ -767,13 +767,10 @@ pub(crate) fn compile_expr<'a>(
 
             Rc::new(Expr::Loop { ty, body })
         }
-        thir::ExprKind::LoopMatch { .. } => {
-            let error_message = "`LoopMatch` expressions are not handled yet";
-
-            emit_warning_with_note(env, &expr.span, error_message, Some("Please report"));
-
-            Rc::new(Expr::Comment(error_message.to_string(), Expr::tt())).alloc(ty)
-        }
+        thir::ExprKind::LoopMatch { .. } => env.tcx.dcx().span_fatal(
+            expr.span,
+            "cannot translate `LoopMatch` without preserving its state transitions",
+        ),
         thir::ExprKind::Let { .. } => {
             let error_message = "Unexpected `if let` outside of an `if`";
 
