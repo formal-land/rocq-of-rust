@@ -6,6 +6,10 @@ Require Import revm.revm_interpreter.links.interpreter.
 Require Import revm.revm_interpreter.links.interpreter_types.
 Require Import revm.revm_interpreter.simulate.interpreter_types.
 
+Import Stack.Symbolic.
+Local Arguments Stack.alloc {_} _ _ : simpl nomatch.
+Local Arguments Stack.dealloc _ : simpl nomatch.
+
 Module Impl_MemoryGas.
   Definition Self : Set :=
     MemoryGas.t.
@@ -176,7 +180,6 @@ Module Impl_Gas.
       )
     }}.
   Proof.
-    apply Run.remove_extra_stack1.
     with_strategy transparent [Impl_Gas.run_memory] cbn.
     s.
   Qed.
@@ -200,7 +203,6 @@ Module Impl_Gas.
       )
     }}.
   Proof.
-    apply Run.remove_extra_stack1.
     with_strategy transparent [Impl_Gas.run_memory_mut] cbn.
     s.
   Qed.
@@ -365,7 +367,6 @@ Module Impl_Gas.
       )
     }}.
   Proof.
-    apply Run.remove_extra_stack1.
     with_strategy transparent [Impl_Gas.run_erase_cost] cbn.
     s.
   Qed.
@@ -400,7 +401,6 @@ Module Impl_Gas.
       )
     }}.
   Proof.
-    apply Run.remove_extra_stack1.
     with_strategy transparent [Impl_Gas.run_spend_all] cbn.
     s.
   Qed.
@@ -427,7 +427,6 @@ Module Impl_Gas.
       )
     }}.
   Proof.
-    apply Run.remove_extra_stack1.
     with_strategy transparent [Impl_Gas.run_spend_all] cbn.
     s.
   Qed.
@@ -463,7 +462,6 @@ Module Impl_Gas.
       )
     }}.
   Proof.
-    apply Run.remove_extra_stack1.
     with_strategy transparent [Impl_Gas.run_record_refund] cbn.
     s.
   Qed.
@@ -491,7 +489,6 @@ Module Impl_Gas.
       )
     }}.
   Proof.
-    apply Run.remove_extra_stack1.
     with_strategy transparent [Impl_Gas.run_record_refund] cbn.
     s.
   Qed.
@@ -528,7 +525,6 @@ Module Impl_Gas.
       )
     }}.
   Proof.
-    apply Run.remove_extra_stack1.
     with_strategy transparent [Impl_Gas.run_set_final_refund] cbn.
     unfold set_final_refund.
     destruct is_london;
@@ -568,7 +564,6 @@ Module Impl_Gas.
       )
     }}.
   Proof.
-    apply Run.remove_extra_stack1.
     with_strategy transparent [Impl_Gas.run_set_refund] cbn.
     s.
   Qed.
@@ -620,7 +615,6 @@ Module Impl_Gas.
       )
     }}.
   Proof.
-    apply Run.remove_extra_stack1.
     with_strategy transparent [Impl_Gas.run_record_cost] (
       unfold record_cost;
       cbn
@@ -666,7 +660,6 @@ Module Impl_Gas.
       )
     }}.
   Proof.
-    apply Run.remove_extra_stack1.
     with_strategy transparent [Impl_Gas.run_record_cost] (
       unfold record_cost;
       cbn

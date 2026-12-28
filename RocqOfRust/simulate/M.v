@@ -112,7 +112,48 @@ Module Stack.
     induction H_stack; cbn; fold @alloc.
     { constructor. }
     { now constructor. }
+  Defined.
+
+  Lemma write_nth_alloc_eq {A : Set} (stack : t) (value value' : A) :
+    write (nth_alloc stack value) value' = alloc stack value'.
+  Proof.
+    induction stack; cbn; [reflexivity|].
+    now f_equal.
   Qed.
+
+  Lemma read_nth_alloc_alloc_eq {A T : Set} (stack : t) (value : T) (index : nat)
+      (nth : Nth.t A stack index) :
+    read (nth_alloc_alloc stack value index nth) = read nth.
+  Proof.
+    now induction nth.
+  Qed.
+
+  Lemma write_nth_alloc_alloc_eq {A T : Set} (stack : t) (value : T) (index : nat)
+      (nth : Nth.t A stack index) (value' : A) :
+    write (nth_alloc_alloc stack value index nth) value' = alloc (write nth value') value.
+  Proof.
+    induction nth; cbn; [reflexivity|].
+    now f_equal.
+  Qed.
+
+  Global Opaque nth_alloc_alloc.
+
+  Lemma dealloc_cons_alloc_eq {A B : Set} (x : A) (stack : t) (y : B) :
+    dealloc (Cons x (alloc stack y)) = Cons x stack.
+  Proof.
+    exact (dealloc_alloc_eq (Cons x stack) y).
+  Qed.
+
+  (** Opt-in rules for allocations on an unknown stack tail. *)
+  Module Symbolic.
+    #[export] Hint Extern 1 (Nth.t _ _ _) =>
+      solve [repeat (constructor || apply nth_alloc || apply nth_alloc_alloc)]
+      : symbolic_access.
+    #[export] Hint Rewrite @read_nth_alloc_eq @read_nth_alloc_alloc_eq
+      @write_nth_alloc_eq @write_nth_alloc_alloc_eq
+      @dealloc_alloc_eq @dealloc_cons_alloc_eq
+      : symbolic_stack.
+  End Symbolic.
 
   Lemma length_alloc_eq {A : Set} (stack : t) (value : A) :
     length (alloc stack value) = S (length stack).
@@ -505,58 +546,27 @@ Module Run.
     subst.
     apply Pure.
   Qed.
-
-  (** TODO: improve! This is unclean for now. This function can be used at the beginning of
-      a [Run.t] proof. *)
-  Axiom remove_extra_stack :
-    forall
-      {R A : Set}
-      {f : Stack.t -> SimulateM.t (Output.t R A * Stack.t)}
-      {head head' tail : Stack.t}
-      {output : Output.t R A},
-    {{ f head 🌲 (output, head') }} ->
-    {{ f (head ++ tail)%stack 🌲 (output, head' ++ tail)%stack }}.
-
-  Lemma remove_extra_stack0 :
-    forall
-      {R A : Set}
-      {f : Stack.t -> SimulateM.t (Output.t R A * Stack.t)}
-      {tail : Stack.t}
-      {output : Output.t R A},
-    {{ f []%stack 🌲 (output, [])%stack }} ->
-    {{ f tail 🌲 (output, tail)%stack }}.
-  Proof.
-    intros.
-    now apply (remove_extra_stack (head := []%stack) (head' := []%stack)).
-  Qed.
-
-  Lemma remove_extra_stack1 :
-    forall
-      {R A T1 : Set}
-      {f : Stack.t -> SimulateM.t (Output.t R A * Stack.t)}
-      {v1 v1' : T1}
-      {tail : Stack.t}
-      {output : Output.t R A},
-    {{ f [v1]%stack 🌲 (output, [v1']%stack) }} ->
-    {{ f (v1 :: tail)%stack 🌲 (output, v1' :: tail)%stack }}.
-  Proof.
-    intros.
-    now apply (remove_extra_stack (head := [v1]%stack) (head' := [v1']%stack)).
-  Qed.
 End Run.
 Export (notations) Run.
 
 Ltac get_can_access :=
   unshelve eapply Run.GetCanAccess; [
+    (* Check after unification to avoid fixing the caller's stack. *)
+    lazymatch goal with
+    | |- Stack.CanAccess.t ?stack _ =>
+      tryif is_evar stack then fail else idtac
+    end;
     cbn;
-    repeat constructor
+    repeat constructor;
+    try solve [auto 1 with symbolic_access nocore]
   |];
   cbn.
 
 (** ** Convenience tactics for simulation proofs *)
 
 (** [r] for "run": simplifies and handles reference access *)
-Ltac r := repeat (cbn || get_can_access).
+Ltac simplify_stack := autorewrite with symbolic_stack.
+Ltac r := repeat (cbn || get_can_access || simplify_stack).
 
 (** [c] for "call": prepares a function call goal *)
 Ltac c := r; eapply Run.Call; [cbn; try apply Run.Pure|].

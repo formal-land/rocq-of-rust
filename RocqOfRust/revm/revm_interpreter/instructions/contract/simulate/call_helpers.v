@@ -31,6 +31,10 @@ Require Import revm.revm_primitives.links.hardfork.
 Require Import revm.revm_primitives.simulate.hardfork.
 Require Import ruint.simulate.lib.
 
+Import Stack.Symbolic.
+Local Arguments Stack.alloc {_} _ _ : simpl nomatch.
+Local Arguments Stack.dealloc _ : simpl nomatch.
+
 Definition resize_memory
     {WIRE : Set} `{Link WIRE}
     {WIRE_types : InterpreterTypes.Types.t} `{InterpreterTypes.Types.AreLinks WIRE_types}
@@ -198,7 +202,6 @@ Lemma get_memory_input_and_out_ranges_eq
     )
   }}.
 Proof.
-  apply Run.remove_extra_stack1.
   with_strategy transparent [run_get_memory_input_and_out_ranges]
     unfold run_get_memory_input_and_out_ranges, get_memory_input_and_out_ranges;
     cbn.
@@ -225,7 +228,9 @@ Proof.
   }
   unfold Impl_Try_for_Option.branch; cbn.
   s. {
-    apply Impl_Range.is_empty_eq; repeat unshelve econstructor.
+    eapply Impl_Range.is_empty_eq.
+    unshelve econstructor; [repeat constructor; apply Stack.nth_alloc|].
+    cbn. rewrite Stack.read_nth_alloc_eq. reflexivity.
   }
   s.
   destruct (Impl_Range.is_empty in_range) eqn:H_in_range_empty; cbn.

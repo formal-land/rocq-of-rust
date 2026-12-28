@@ -8,6 +8,10 @@ Require Import revm.revm_interpreter.links.interpreter_types.
 Require Import revm.revm_interpreter.simulate.interpreter.
 Require Import revm.revm_interpreter.simulate.interpreter_types.
 
+Import Stack.Symbolic.
+Local Arguments Stack.alloc {_} _ _ : simpl nomatch.
+Local Arguments Stack.dealloc _ : simpl nomatch.
+
 Definition memory_resize
     {WIRE : Set} `{Link WIRE}
     {WIRE_types : InterpreterTypes.Types.t} `{InterpreterTypes.Types.AreLinks WIRE_types}
@@ -51,7 +55,6 @@ Lemma memory_resize_eq
       )
     }}.
 Proof.
-  apply Run.remove_extra_stack1.
   with_strategy transparent [run_memory_resize] unfold memory_resize, run_memory_resize; cbn.
   s. {
     apply calc.copy_cost_verylow_eq.
@@ -63,6 +66,7 @@ Proof.
     destruct (_ =? 0); [s|].
     as_usize_or_fail_macro_eq InterpreterTypesEq.
     resize_memory_macro_eq InterpreterTypesEq.
+    r. reflexivity.
   - s; [
       eapply halt_oog_eq;
       try eassumption
