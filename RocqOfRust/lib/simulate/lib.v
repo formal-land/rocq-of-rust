@@ -58,11 +58,13 @@ Module BinOp.
     Definition mul {kind : IntegerKind.t} (a b : Integer.t kind) : Integer.t kind :=
       make_arithmetic Z.mul a b.
 
-    Definition div {kind : IntegerKind.t} (a b : Integer.t kind) : Integer.t kind :=
-      make_arithmetic Z.div a b.
+    Definition div {kind : IntegerKind.t} (a b : Integer.t kind)
+        (_ : (b.(Integer.value) =? 0) = false) : Integer.t kind :=
+      make_arithmetic Z.quot a b.
 
-    Definition rem {kind : IntegerKind.t} (a b : Integer.t kind) : Integer.t kind :=
-      make_arithmetic Z.modulo a b.
+    Definition rem {kind : IntegerKind.t} (a b : Integer.t kind)
+        (_ : (b.(Integer.value) =? 0) = false) : Integer.t kind :=
+      make_arithmetic Z.rem a b.
 
     Definition shl {kind : IntegerKind.t} (a b : Integer.t kind) : Integer.t kind :=
       make_arithmetic Z.shiftl a b.
@@ -92,10 +94,16 @@ Module BinOp.
       make_arithmetic Z.mul a b.
 
     Definition div {kind : IntegerKind.t} (a b : Integer.t kind) : option (Integer.t kind) :=
-      make_arithmetic Z.div a b.
+      if Integer.division_fails kind a.(Integer.value) b.(Integer.value) then
+        None
+      else
+        make_arithmetic Z.quot a b.
 
     Definition rem {kind : IntegerKind.t} (a b : Integer.t kind) : option (Integer.t kind) :=
-      make_arithmetic Z.modulo a b.
+      if Integer.division_fails kind a.(Integer.value) b.(Integer.value) then
+        None
+      else
+        make_arithmetic Z.rem a b.
 
     Definition shl {kind : IntegerKind.t} (a b : Integer.t kind) : option (Integer.t kind) :=
       make_arithmetic Z.shiftl a b.
@@ -121,11 +129,13 @@ Module BinOp.
     Definition mul {kind : IntegerKind.t} (a b : Integer.t kind) : Integer.t kind :=
       make_arithmetic Z.mul a b.
 
-    Definition div {kind : IntegerKind.t} (a b : Integer.t kind) : Integer.t kind :=
-      make_arithmetic Z.div a b.
+    Definition div {kind : IntegerKind.t} (a b : Integer.t kind)
+        (_ : (b.(Integer.value) =? 0) = false) : Integer.t kind :=
+      make_arithmetic Z.quot a b.
 
-    Definition rem {kind : IntegerKind.t} (a b : Integer.t kind) : Integer.t kind :=
-      make_arithmetic Z.modulo a b.
+    Definition rem {kind : IntegerKind.t} (a b : Integer.t kind)
+        (_ : (b.(Integer.value) =? 0) = false) : Integer.t kind :=
+      make_arithmetic Z.rem a b.
 
     Definition shl {kind : IntegerKind.t} (a b : Integer.t kind) : Integer.t kind :=
       make_arithmetic Z.shiftl a b.
@@ -148,8 +158,8 @@ Notation "'-i' x" := (UnOp.Wrap.neg x) (at level 50, left associativity).
 Notation "a '+i' b" := (BinOp.Wrap.add a b) (at level 50, left associativity).
 Notation "a '-i' b" := (BinOp.Wrap.sub a b) (at level 50, left associativity).
 Notation "a '*i' b" := (BinOp.Wrap.mul a b) (at level 40, left associativity).
-Notation "a '/i' b" := (BinOp.Wrap.div a b) (at level 40, left associativity).
-Notation "a '%i' b" := (BinOp.Wrap.rem a b) (at level 40, left associativity).
+Notation "a '/i' b" := (BinOp.Wrap.div a b eq_refl) (at level 40, left associativity).
+Notation "a '%i' b" := (BinOp.Wrap.rem a b eq_refl) (at level 40, left associativity).
 Notation "a '<<i' b" := (BinOp.Wrap.shl a b) (at level 40, left associativity).
 Notation "a '>>i' b" := (BinOp.Wrap.shr a b) (at level 40, left associativity).
 
@@ -166,8 +176,8 @@ Notation "'-is' x" := (UnOp.Saturating.neg x) (at level 50, left associativity).
 Notation "a '+is' b" := (BinOp.Saturating.add a b) (at level 50, left associativity).
 Notation "a '-is' b" := (BinOp.Saturating.sub a b) (at level 50, left associativity).
 Notation "a '*is' b" := (BinOp.Saturating.mul a b) (at level 40, left associativity).
-Notation "a '/is' b" := (BinOp.Saturating.div a b) (at level 40, left associativity).
-Notation "a '%is' b" := (BinOp.Saturating.rem a b) (at level 40, left associativity).
+Notation "a '/is' b" := (BinOp.Saturating.div a b eq_refl) (at level 40, left associativity).
+Notation "a '%is' b" := (BinOp.Saturating.rem a b eq_refl) (at level 40, left associativity).
 Notation "a '<<is' b" := (BinOp.Saturating.shl a b) (at level 40, left associativity).
 Notation "a '>>is' b" := (BinOp.Saturating.shr a b) (at level 40, left associativity).
 

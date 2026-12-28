@@ -694,7 +694,7 @@ Definition memory_gas (num_words : usize) : u64 :=
     (Impl_u64.saturating_mul MEMORY num_words)
     (lib.BinOp.Wrap.div
       (Impl_u64.saturating_mul num_words num_words)
-      (@lib.Integer_of_Z IntegerKind.U64 512)).
+      (@lib.Integer_of_Z IntegerKind.U64 512) eq_refl).
 
 Lemma memory_gas_eq (stack : Stack.t) (num_words : usize) :
   {{

@@ -1463,6 +1463,16 @@ Ltac run_symbolic_closure :=
     end | |
   ].
 
+Ltac run_symbolic_if_then_else :=
+  unshelve eapply Run.IfThenElse; [
+    |
+    repeat smpl of_ty |
+    repeat smpl of_value |
+    |
+    |
+    cbn; intros [|[]]
+  ].
+
 Ltac run_symbolic_closure_auto :=
   try prepare_call_closure;
   unshelve eapply Run.CallClosure; [
@@ -1475,6 +1485,7 @@ Ltac run_symbolic_closure_auto :=
       ) ||
       (* Can solve the case of operators *)
       run_symbolic_pure ||
+      run_symbolic_if_then_else ||
       match goal with
       | H : _ |- _ => now apply H
       end ||
@@ -1613,16 +1624,6 @@ Ltac run_symbolic_loop :=
 
 Ltac run_symbolic_match_tuple :=
   with_strategy transparent [φ] apply Run.MatchTuple.
-
-Ltac run_symbolic_if_then_else :=
-  unshelve eapply Run.IfThenElse; [
-    |
-    repeat smpl of_ty |
-    repeat smpl of_value |
-    |
-    |
-    cbn; intros [|[]]
-  ].
 
 Ltac run_symbolic_one_step :=
   match goal with

@@ -7,4 +7,4 @@ Require Export RocqOfRust.RocqOfRust.
 Require Export RocqOfRust.links.M.
 
 (* There is no export mode available at the moment. *)
-Global Opaque Z.add Z.sub Z.mul Z.div Z.modulo Z.pow.
+Global Opaque Z.add Z.sub Z.mul Z.div Z.modulo Z.quot Z.rem Z.pow.

@@ -497,8 +497,8 @@ Module Impl_Gas.
   Qed.
 
   Definition set_final_refund (self : Self) (is_london : bool) : Self :=
-    let max_refund_quotient := if is_london then 5 else 2 in
-    self <| Gas.refunded := Z.min (i[refunded self] mod 2 ^ 64) i[spent self /i max_refund_quotient] |>.
+    let max_refund := if is_london then spent self /i 5 else spent self /i 2 in
+    self <| Gas.refunded := Z.min (i[refunded self] mod 2 ^ 64) i[max_refund] |>.
 
   Lemma set_final_refund_eq
       {WIRE : Set} `{Link WIRE}
