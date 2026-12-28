@@ -213,6 +213,8 @@ struct TypeStructStruct {
 #[derive(Debug, Serialize)]
 struct TopLevelEntry {
     file_name: String,
+    #[serde(skip)]
+    has_local_source: bool,
     item: Rc<TopLevelItem>,
 }
 
@@ -791,16 +793,14 @@ fn compile_top_level_item<'a>(env: &Env<'a>, item: &'a Item) -> Vec<Rc<TopLevelI
 }
 
 fn entry_of_item(env: &Env, span: rustc_span::Span, item: Rc<TopLevelItem>) -> Rc<TopLevelEntry> {
+    let source = env.tcx.sess.source_map().lookup_source_file(span.lo());
     Rc::new(TopLevelEntry {
-        file_name: env
-            .tcx
-            .sess
-            .source_map()
-            .lookup_source_file(span.lo())
+        file_name: source
             .name
             .prefer_remapped_unconditionally()
             .to_string_lossy()
             .to_string(),
+        has_local_source: !source.is_imported(),
         item,
     })
 }
@@ -830,6 +830,7 @@ fn group_top_level_items_by_file_name(
 
                     group.push(Rc::new(TopLevelEntry {
                         file_name,
+                        has_local_source: sub_group.iter().any(|entry| entry.has_local_source),
                         item: Rc::new(TopLevelItem::Module {
                             name: name.clone(),
                             body: Rc::new(TopLevel(sub_group)),
@@ -1242,10 +1243,16 @@ fn compile_top_level(tcx: &TyCtxt, opts: TopLevelOptions) -> Rc<TopLevel> {
 
 const LINE_WIDTH: usize = 100;
 
+pub(crate) struct Translation {
+    pub rocq: String,
+    pub json: String,
+    pub has_local_source: bool,
+}
+
 pub(crate) fn translate_top_level(
     tcx: &TyCtxt,
     opts: TopLevelOptions,
-) -> HashMap<String, (String, String)> {
+) -> HashMap<String, Translation> {
     let top_level = compile_top_level(tcx, opts);
     let top_level_groups = group_top_level_by_file_name(top_level);
 
@@ -1254,7 +1261,11 @@ pub(crate) fn translate_top_level(
         .map(|(file_name, top_level)| {
             (
                 file_name,
-                (top_level.to_pretty(LINE_WIDTH), top_level.to_json()),
+                Translation {
+                    rocq: top_level.to_pretty(LINE_WIDTH),
+                    json: top_level.to_json(),
+                    has_local_source: top_level.0.iter().any(|entry| entry.has_local_source),
+                },
             )
         })
         .collect()
