@@ -170,6 +170,8 @@ Module BinOp.
             M.impossible "expected the same kind of integers"
           else
             M.pure (Value.Bool (Z.eqb i1 i2))
+        | Value.UnicodeChar c1, Value.UnicodeChar c2 =>
+          M.pure (Value.Bool (Z.eqb c1 c2))
         | _, _ => M.impossible "expected two values for eq"
         end
       | _ => M.impossible "expected two values for eq"
@@ -190,6 +192,8 @@ Module BinOp.
               M.impossible "expected the same kind of integers"
             else
               M.pure (Value.Bool (negb (Z.eqb i1 i2)))
+          | Value.UnicodeChar c1, Value.UnicodeChar c2 =>
+            M.pure (Value.Bool (negb (Z.eqb c1 c2)))
           | _, _ => M.impossible "expected two values for ne"
           end
         | _ => M.impossible "expected two values for ne"
@@ -205,7 +209,9 @@ Module BinOp.
           M.impossible "expected the same kind of integers"
         else
           M.pure (Value.Bool (cmp i1 i2))
-      | _ => M.impossible "expected two integers for comparison"
+      | [Value.UnicodeChar c1; Value.UnicodeChar c2] =>
+        M.pure (Value.Bool (cmp c1 c2))
+      | _ => M.impossible "expected two integers or two characters for comparison"
       end
     ).
 
