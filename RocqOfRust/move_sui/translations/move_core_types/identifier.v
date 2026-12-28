@@ -26,9 +26,69 @@ Module identifier.
                         (let _ :=
                           is_constant_or_break_match (| M.read (| γ |), Value.UnicodeChar 95 |) in
                         Value.Tuple []));
-                    fun γ => ltac:(M.monadic (Value.Tuple []));
-                    fun γ => ltac:(M.monadic (Value.Tuple []));
-                    fun γ => ltac:(M.monadic (Value.Tuple []))
+                    fun γ =>
+                      ltac:(M.monadic
+                        (let _ :=
+                          is_constant_or_break_match (|
+                            M.call_closure (|
+                              Ty.path "bool",
+                              BinOp.ge,
+                              [ M.read (| γ |); Value.UnicodeChar 97 ]
+                            |),
+                            Value.Bool true
+                          |) in
+                        let _ :=
+                          is_constant_or_break_match (|
+                            M.call_closure (|
+                              Ty.path "bool",
+                              BinOp.le,
+                              [ M.read (| γ |); Value.UnicodeChar 122 ]
+                            |),
+                            Value.Bool true
+                          |) in
+                        Value.Tuple []));
+                    fun γ =>
+                      ltac:(M.monadic
+                        (let _ :=
+                          is_constant_or_break_match (|
+                            M.call_closure (|
+                              Ty.path "bool",
+                              BinOp.ge,
+                              [ M.read (| γ |); Value.UnicodeChar 65 ]
+                            |),
+                            Value.Bool true
+                          |) in
+                        let _ :=
+                          is_constant_or_break_match (|
+                            M.call_closure (|
+                              Ty.path "bool",
+                              BinOp.le,
+                              [ M.read (| γ |); Value.UnicodeChar 90 ]
+                            |),
+                            Value.Bool true
+                          |) in
+                        Value.Tuple []));
+                    fun γ =>
+                      ltac:(M.monadic
+                        (let _ :=
+                          is_constant_or_break_match (|
+                            M.call_closure (|
+                              Ty.path "bool",
+                              BinOp.ge,
+                              [ M.read (| γ |); Value.UnicodeChar 48 ]
+                            |),
+                            Value.Bool true
+                          |) in
+                        let _ :=
+                          is_constant_or_break_match (|
+                            M.call_closure (|
+                              Ty.path "bool",
+                              BinOp.le,
+                              [ M.read (| γ |); Value.UnicodeChar 57 ]
+                            |),
+                            Value.Bool true
+                          |) in
+                        Value.Tuple []))
                   ],
                   fun γ =>
                     ltac:(M.monadic
