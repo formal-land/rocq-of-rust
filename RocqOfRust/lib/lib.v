@@ -95,6 +95,10 @@ Module Integer.
     end.
   Global Hint Unfold max : coq_of_rust_z.
 
+  (* Signed MIN % -1 panics even though the remainder is zero. *)
+  Definition division_fails (kind : IntegerKind.t) (a b : Z) : bool :=
+    (b =? 0) || ((b =? -1) && (min kind <? 0) && (a =? min kind)).
+
   Definition normalize_wrap (kind : IntegerKind.t) (z : Z) : Z :=
     match kind with
     | IntegerKind.U8 => Z.modulo z (2^8)
@@ -244,11 +248,28 @@ Module BinOp.
     Definition mul : Value.t :=
       make_arithmetic Z.mul.
 
+    Definition make_division (op : Z -> Z -> Z) : Value.t :=
+      M.closure (fun args =>
+        match args with
+        | [Value.Integer kind a; Value.Integer kind' b] =>
+          if IntegerKind.eqb kind kind' then
+            (* Keep symbolic guards visible to the linker. *)
+            let* _ := M.if_then_else_bool (Ty.tuple [])
+              (Value.Bool (Integer.division_fails kind a b))
+              (M.panic (M.Panic.Make "invalid integer division or remainder"))
+              (M.pure (Value.Tuple [])) in
+            M.pure (Value.Integer kind (Integer.normalize_wrap kind (op a b)))
+          else
+            M.impossible "expected the same kind of integers"
+        | _ => M.impossible "expected two integers for division or remainder"
+        end
+      ).
+
     Definition div : Value.t :=
-      make_arithmetic Z.div.
+      make_division Z.quot.
 
     Definition rem : Value.t :=
-      make_arithmetic Z.modulo.
+      make_division Z.rem.
 
     Definition shl : Value.t :=
       make_arithmetic Z.shiftl.
