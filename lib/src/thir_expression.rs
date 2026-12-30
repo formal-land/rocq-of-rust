@@ -575,6 +575,62 @@ fn compile_pointer_coercion(
     }
 }
 
+fn compile_target<'a>(
+    env: &Env<'a>,
+    id: rustc_hir::ItemLocalId,
+    is_loop: bool,
+    ty: Rc<RocqType>,
+    compile: impl FnOnce(&Env<'a>) -> Rc<Expr>,
+) -> Rc<Expr> {
+    let target = Rc::new(JumpTarget {
+        id,
+        is_loop,
+        used: Default::default(),
+        parent: env.target.clone(),
+    });
+    let body = compile(&Env {
+        target: Some(target.clone()),
+        ..*env
+    });
+    if target.used.get() {
+        Rc::new(Expr::Target {
+            label: id.as_u32(),
+            is_loop,
+            ty,
+            body,
+        })
+    } else if is_loop {
+        Rc::new(Expr::Loop { ty, body })
+    } else {
+        body
+    }
+}
+
+fn jump_label(
+    env: &Env,
+    span: rustc_span::Span,
+    id: rustc_hir::ItemLocalId,
+    has_value: bool,
+) -> Option<u32> {
+    let mut crossed_loop = false;
+    let mut current = env.target.as_deref();
+    while let Some(target) = current {
+        if target.id == id {
+            // The legacy unit operations always go to the nearest loop.
+            if target.is_loop && !crossed_loop && !has_value {
+                return None;
+            }
+            target.used.set(true);
+            return Some(id.as_u32());
+        }
+        crossed_loop |= target.is_loop;
+        current = target.parent.as_deref();
+    }
+    env.tcx
+        .dcx()
+        .span_fatal(span, "unresolved THIR jump target")
+}
+
 pub(crate) fn compile_expr<'a>(
     env: &Env<'a>,
     generics: &'a rustc_middle::ty::Generics,
@@ -763,9 +819,11 @@ pub(crate) fn compile_expr<'a>(
             .alloc(ty)
         }
         thir::ExprKind::Loop { body, .. } => {
-            let body = compile_expr(env, generics, thir, body);
-
-            Rc::new(Expr::Loop { ty, body })
+            // The loop's expression node owns the scope targeted by jumps,
+            // even when coercions separate the Loop from its Scope wrapper.
+            compile_target(env, expr.temp_scope_id, true, ty, |env| {
+                compile_expr(env, generics, thir, body)
+            })
         }
         thir::ExprKind::LoopMatch { .. } => {
             let error_message = "`LoopMatch` expressions are not handled yet";
@@ -808,7 +866,16 @@ pub(crate) fn compile_expr<'a>(
 
             build_match(ty.clone(), scrutinee, arms).alloc(ty)
         }
-        thir::ExprKind::Block { block: block_id } => compile_block(env, generics, thir, block_id),
+        thir::ExprKind::Block { block } => {
+            let info = &thir.blocks[*block];
+            if info.targeted_by_break {
+                compile_target(env, info.region_scope.local_id, false, ty, |env| {
+                    compile_block(env, generics, thir, block)
+                })
+            } else {
+                compile_block(env, generics, thir, block)
+            }
+        }
         thir::ExprKind::Assign { lhs, rhs } => {
             let func = Expr::local_var("M.write");
             let args = vec![
@@ -938,8 +1005,26 @@ pub(crate) fn compile_expr<'a>(
             kind: CallKind::Effectful,
         })
         .alloc(ty),
-        thir::ExprKind::Break { .. } => Rc::new(Expr::ControlFlow(LoopControlFlow::Break)),
-        thir::ExprKind::Continue { .. } => Rc::new(Expr::ControlFlow(LoopControlFlow::Continue)),
+        thir::ExprKind::Break { label, value } => {
+            let jump = match jump_label(env, expr.span, label.local_id, value.is_some()) {
+                Some(label) => {
+                    let value = match value {
+                        Some(value) => compile_expr(env, generics, thir, value).read(),
+                        None => Expr::tt().read(),
+                    };
+                    LoopControlFlow::BreakTo(label, value)
+                }
+                None => LoopControlFlow::Break,
+            };
+            Rc::new(Expr::ControlFlow(jump))
+        }
+        thir::ExprKind::Continue { label } => {
+            let jump = match jump_label(env, expr.span, label.local_id, false) {
+                Some(label) => LoopControlFlow::ContinueTo(label),
+                None => LoopControlFlow::Continue,
+            };
+            Rc::new(Expr::ControlFlow(jump))
+        }
         thir::ExprKind::ConstContinue { .. } => {
             Rc::new(Expr::ControlFlow(LoopControlFlow::Continue))
         }
@@ -1097,7 +1182,12 @@ pub(crate) fn compile_expr<'a>(
                 } else {
                     args
                 };
-                let body = compile_expr(env, generics, thir, body_id).read();
+                // A closure starts a separate control-flow region.
+                let body_env = Env {
+                    target: None,
+                    ..*env
+                };
+                let body = compile_expr(&body_env, generics, thir, body_id).read();
                 let body_expr = thir.exprs.get(*body_id).unwrap();
                 let body_ty = compile_type(env, &body_expr.span, generics, &body_expr.ty);
                 let body =

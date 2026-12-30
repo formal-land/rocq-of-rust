@@ -25,10 +25,12 @@ pub(crate) struct MatchArm {
 
 /// [LoopControlFlow] represents the expressions responsible for
 /// the flow of control in a loop
-#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
+#[derive(Clone, Debug, Eq, PartialEq, Serialize)]
 pub(crate) enum LoopControlFlow {
     Continue,
     Break,
+    ContinueTo(u32),
+    BreakTo(u32, Rc<Expr>),
 }
 
 #[derive(Clone, Debug, Eq, PartialEq, Serialize)]
@@ -175,6 +177,12 @@ pub(crate) enum Expr {
         source_ty: Rc<RocqType>,
         target_ty: Rc<RocqType>,
     },
+    Target {
+        label: u32,
+        is_loop: bool,
+        ty: Rc<RocqType>,
+        body: Rc<Expr>,
+    },
     Loop {
         ty: Rc<RocqType>,
         body: Rc<Expr>,
@@ -317,13 +325,14 @@ impl Expr {
                 source_ty: _,
                 target_ty: _,
             } => false,
-            Expr::Loop { ty: _, body } => body.has_return(),
+            Expr::Loop { body, .. } | Expr::Target { body, .. } => body.has_return(),
             Expr::Match {
                 ty: _,
                 scrutinee,
                 arms,
             } => scrutinee.has_return() || arms.iter().any(|arm| arm.has_return()),
             Expr::Index { base, index } => base.has_return() || index.has_return(),
+            Expr::ControlFlow(LoopControlFlow::BreakTo(_, value)) => value.has_return(),
             Expr::ControlFlow(_) => false,
             Expr::StructStruct {
                 path: _,
@@ -461,9 +470,18 @@ fn byte_string_to_rocq(bytes: &[u8]) -> Rc<rocq::Expression> {
     ])
 }
 
+fn jump_label(label: u32) -> Rc<rocq::Expression> {
+    rocq::Expression::just_name(&format!("{label}%N"))
+}
+
 impl LoopControlFlow {
-    pub fn to_rocq(self) -> Rc<rocq::Expression> {
+    pub fn to_rocq(&self) -> Rc<rocq::Expression> {
         match self {
+            LoopControlFlow::BreakTo(label, value) => rocq::Expression::just_name("M.break_to")
+                .monadic_apply_many(&[jump_label(*label), value.to_rocq()]),
+            LoopControlFlow::ContinueTo(label) => {
+                rocq::Expression::just_name("M.continue_to").monadic_apply(jump_label(*label))
+            }
             LoopControlFlow::Break => rocq::Expression::just_name("M.break").monadic_apply_empty(),
             LoopControlFlow::Continue => {
                 rocq::Expression::just_name("M.continue").monadic_apply_empty()
@@ -806,6 +824,23 @@ impl Expr {
                 source_ty.to_rocq(),
                 target_ty.to_rocq(),
             ]),
+            Expr::Target {
+                label,
+                is_loop,
+                ty,
+                body,
+            } => {
+                let handler = if *is_loop {
+                    "M.loop_at"
+                } else {
+                    "M.catch_break_at"
+                };
+                rocq::Expression::just_name(handler).monadic_apply_many(&[
+                    jump_label(*label),
+                    ty.to_rocq(),
+                    rocq::Expression::monadic(body.to_rocq()),
+                ])
+            }
             Expr::Loop { ty, body } => rocq::Expression::just_name("M.loop")
                 .monadic_apply_many(&[ty.to_rocq(), rocq::Expression::monadic(body.to_rocq())]),
             Expr::Index { base, index } => {
