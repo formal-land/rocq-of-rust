@@ -5,7 +5,7 @@ use crate::rocq;
 use crate::ty::*;
 use core::panic;
 use itertools::Itertools;
-use rustc_middle::query::plumbing::IntoQueryParam;
+use rustc_span::def_id::LocalDefId;
 use serde::Serialize;
 use std::rc::Rc;
 
@@ -351,38 +351,39 @@ impl Expr {
     }
 }
 
-pub(crate) fn apply_on_thir<'a, F, A>(
-    env: &Env<'a>,
-    local_def_id: impl IntoQueryParam<rustc_span::def_id::LocalDefId>,
-    f: F,
-) -> Result<A, String>
+pub(crate) fn apply_on_thir<'a, F, A>(env: &Env<'a>, local_def_id: LocalDefId, f: F) -> A
 where
     F: FnOnce(&rustc_middle::thir::Thir<'a>, &rustc_middle::thir::ExprId) -> A,
 {
-    let thir = env.tcx.thir_body(local_def_id);
-    let Ok((thir, expr_id)) = thir else {
-        return Result::Err("thir failed to compile".to_string());
+    let unavailable = |reason: &str| -> ! {
+        env.tcx.dcx().span_fatal(
+            env.tcx.def_span(local_def_id),
+            format!(
+                "cannot translate `{}` because {reason}",
+                env.tcx.def_path_str(local_def_id.to_def_id())
+            ),
+        )
     };
-    let result = std::panic::catch_unwind(panic::AssertUnwindSafe(|| thir.borrow()));
-
-    match result {
-        Ok(thir) => Result::Ok(f(&thir, &expr_id)),
-        Err(error) => Result::Err(format!("thir failed to compile: {:?}", error)),
+    let Ok((thir, expr_id)) = env.tcx.thir_body(local_def_id) else {
+        unavailable("rustc failed to build its THIR");
+    };
+    if thir.is_stolen() {
+        unavailable("rustc has already consumed its THIR");
     }
+    // The check and borrow are separate operations. Keep the unwind guard
+    // around the borrow alone in case the body was consumed in between.
+    let thir = std::panic::catch_unwind(panic::AssertUnwindSafe(|| thir.borrow()))
+        .unwrap_or_else(|_| unavailable("borrowing its THIR failed"));
+    f(&thir, &expr_id)
 }
 
 pub(crate) fn compile_hir_id(env: &Env, hir_id: rustc_hir::hir_id::HirId) -> Rc<Expr> {
     let local_def_id = hir_id.owner.def_id;
-    let result = apply_on_thir(env, local_def_id, |thir, expr_id| {
+    apply_on_thir(env, local_def_id, |thir, expr_id| {
         let generics = env.tcx.generics_of(local_def_id);
 
         crate::thir_expression::compile_expr(env, generics, thir, expr_id)
-    });
-
-    match result {
-        Ok(expr) => expr,
-        Err(error) => Rc::new(Expr::Comment(error, Expr::tt())),
-    }
+    })
 }
 
 #[derive(Debug)]
