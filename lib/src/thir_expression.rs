@@ -1075,7 +1075,7 @@ pub(crate) fn compile_expr<'a>(
         | thir::ExprKind::WrapUnsafeBinder { source } => compile_expr(env, generics, thir, source),
         thir::ExprKind::Closure(closure) => {
             let rustc_middle::thir::ClosureExpr { closure_id, .. } = closure.as_ref();
-            let result = apply_on_thir(env, closure_id, |thir, body_id| {
+            apply_on_thir(env, *closure_id, |thir, body_id| {
                 let args: Vec<(Rc<Pattern>, Rc<RocqType>)> = thir
                     .params
                     .iter()
@@ -1127,12 +1127,7 @@ pub(crate) fn compile_expr<'a>(
                     form: LambdaForm::Closure,
                 })
                 .alloc(ty)
-            });
-
-            match result {
-                Ok(expr) => expr,
-                Err(error) => Rc::new(Expr::Comment(error, Expr::tt())).alloc(RocqType::unit()),
-            }
+            })
         }
         thir::ExprKind::Literal { lit, neg } => match lit.node {
             rustc_ast::LitKind::Str(symbol, _) => {
