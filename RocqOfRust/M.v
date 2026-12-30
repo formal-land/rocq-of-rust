@@ -454,6 +454,9 @@ Module Exception.
   | Continue : t
   (** exceptions for Rust's `break` *)
   | Break : t
+  (** THIR destinations are local to the enclosing function or closure. *)
+  | BreakTo (label : N) (value : Value.t) : t
+  | ContinueTo (label : N) : t
   (** escape from a match branch once we know that it is not valid *)
   | BreakMatch : t.
 
@@ -878,6 +881,34 @@ Definition loop (ty : Ty.t) (body : M) : M :=
     (let_ (catch_continue ty body) read)
     (fun result =>
       catch_break ty (LowM.Pure result)).
+
+Definition break_to (label : N) (value : Value.t) : M :=
+  raise (Exception.BreakTo label value).
+
+Definition continue_to (label : N) : M :=
+  raise (Exception.ContinueTo label).
+
+(** Both loops and labelled blocks produce a place. A break carries the
+    evaluated value until it reaches its destination. *)
+Definition catch_break_at (label : N) (ty : Ty.t) (body : M) : M :=
+  catch ty body (fun exception =>
+    match exception with
+    | Exception.BreakTo target value =>
+      if N.eqb target label then alloc ty value else raise exception
+    | _ => raise exception
+    end).
+
+(** Convert a matching continue inside the iteration. Handle a matching
+    break only after the loop exits. Other jumps keep unwinding. *)
+Definition loop_at (label : N) (ty : Ty.t) (body : M) : M :=
+  catch_break_at label ty
+    (loop ty
+      (catch (Ty.tuple []) body (fun exception =>
+        match exception with
+        | Exception.ContinueTo target =>
+          if N.eqb target label then continue else raise exception
+        | _ => raise exception
+        end))).
 
 (** The type [ty] is the type of each arm. *)
 Fixpoint match_operator
